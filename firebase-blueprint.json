@@ -1,0 +1,413 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator" },
+        "grantedBy": { "type": "string", "description": "Firebase Auth UID of the granting admin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII (phone, address)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "WARGA"] },
+        "verified": { "type": "boolean" },
+        "primaryAdmin": { "type": "boolean" },
+        "avatarUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "fullName", "phone", "address", "role", "verified", "primaryAdmin", "avatarUrl", "createdAt", "updatedAt"]
+    },
+    "DirectoryMember": {
+      "title": "DirectoryMember",
+      "description": "Non-PII public member directory entry for chat recipient selection and display",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "WARGA"] },
+        "verified": { "type": "boolean" },
+        "primaryAdmin": { "type": "boolean" },
+        "avatarUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "fullName", "role", "verified", "primaryAdmin", "avatarUrl", "visibility", "createdAt", "updatedAt"]
+    },
+    "Citizen": {
+      "title": "Citizen",
+      "description": "Official citizen population record containing PII (created, read, updated, deleted by admin only)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nik": { "type": "string" },
+        "noKk": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "rt": { "type": "string" },
+        "rw": { "type": "string" },
+        "familyRatio": { "type": "string" },
+        "gender": { "type": "string" },
+        "birthInfo": { "type": "string" },
+        "occupation": { "type": "string" },
+        "religion": { "type": "string" },
+        "bansosStatus": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nik", "noKk", "name", "address", "rt", "rw", "familyRatio", "gender", "birthInfo", "occupation", "religion", "bansosStatus", "verified", "createdAt", "updatedAt"]
+    },
+    "CitizenDirectory": {
+      "title": "CitizenDirectory",
+      "description": "Non-PII village resident directory populated exclusively by admins for general display",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "rt": { "type": "string" },
+        "rw": { "type": "string" },
+        "familyRatio": { "type": "string" },
+        "gender": { "type": "string" },
+        "occupation": { "type": "string" },
+        "religion": { "type": "string" },
+        "bansosStatus": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "address", "rt", "rw", "familyRatio", "gender", "occupation", "religion", "bansosStatus", "verified", "visibility", "createdAt", "updatedAt"]
+    },
+    "Letter": {
+      "title": "Letter",
+      "description": "Official village letter request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "letterType": { "type": "string" },
+        "purpose": { "type": "string" },
+        "citizenName": { "type": "string" },
+        "citizenNik": { "type": "string" },
+        "citizenAddress": { "type": "string" },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DIPROSES", "SELESAI", "DITOLAK"] },
+        "requestDate": { "type": "string" },
+        "letterNumber": { "type": "string" },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "letterType", "purpose", "citizenName", "citizenNik", "citizenAddress", "status", "requestDate", "letterNumber", "adminNotes", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Citizen complaint report",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "authorName": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DIPROSES", "SELESAI"] },
+        "category": { "type": "string" },
+        "repliesCount": { "type": "integer" },
+        "imageUrl": { "type": "string" },
+        "authorAvatarUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "description", "authorName", "date", "status", "category", "repliesCount", "imageUrl", "authorAvatarUrl", "visibility", "createdAt", "updatedAt"]
+    },
+    "ComplaintReply": {
+      "title": "ComplaintReply",
+      "description": "Forum reply inside a complaint",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["ADMIN", "WARGA"] },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "senderAvatarUrl": { "type": "string" },
+        "replyToSender": { "type": "string" },
+        "replyToMessage": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "senderName", "senderRole", "message", "timestamp", "imageUrl", "senderAvatarUrl", "replyToSender", "replyToMessage", "visibility", "createdAt"]
+    },
+    "Finance": {
+      "title": "Finance",
+      "description": "Village treasury / APBDes transaction",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["PEMASUKAN", "PENGELUARAN"] },
+        "amount": { "type": "integer" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "period": { "type": "string" },
+        "notes": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "type", "amount", "category", "date", "period", "notes", "visibility", "createdAt", "updatedAt"]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Monthly citizen dues bill",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "monthYear": { "type": "string" },
+        "amount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "LUNAS"] },
+        "paymentDate": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "monthYear", "amount", "status", "paymentDate", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "UmkmProduct": {
+      "title": "UmkmProduct",
+      "description": "Village UMKM marketplace product",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "sellerName": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "integer" },
+        "status": { "type": "string" },
+        "phone": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "sellerName", "description", "price", "status", "phone", "visibility", "createdAt", "updatedAt"]
+    },
+    "Orphan": {
+      "title": "Orphan",
+      "description": "Orphan social aid beneficiary record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "string" },
+        "education": { "type": "string" },
+        "schoolStatus": { "type": "string", "enum": ["SEKOLAH", "BELUM SEKOLAH"] },
+        "guardianName": { "type": "string" },
+        "bansosType": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "age", "education", "schoolStatus", "guardianName", "bansosType", "visibility", "createdAt", "updatedAt"]
+    },
+    "News": {
+      "title": "News",
+      "description": "Village announcement / news item",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "publisher": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "category", "date", "publisher", "visibility", "createdAt", "updatedAt"]
+    },
+    "DevelopmentProject": {
+      "title": "DevelopmentProject",
+      "description": "Village infrastructure development project",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "location": { "type": "string" },
+        "budget": { "type": "integer" },
+        "progressPercent": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PERENCANAAN", "BERJALAN", "SELESAI"] },
+        "startDate": { "type": "string" },
+        "targetDate": { "type": "string" },
+        "sourceOfFunds": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "location", "budget", "progressPercent", "status", "startDate", "targetDate", "sourceOfFunds", "visibility", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Direct chat message scoped to two participants",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "participants": { "type": "array" },
+        "senderName": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "read": { "type": "boolean" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "recipientId", "participants", "senderName", "recipientName", "message", "timestamp", "read", "imageUrl", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User or admin notification item",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "targetRole": { "type": "string", "enum": ["USER", "ADMIN", "ALL"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "timeAgo": { "type": "string" },
+        "read": { "type": "boolean" },
+        "type": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "targetRecipient": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "recipientUid", "targetRole", "title", "message", "timeAgo", "read", "type", "referenceId", "senderName", "targetRecipient", "createdAt"]
+    },
+    "BansosProgram": {
+      "title": "BansosProgram",
+      "description": "Social assistance program information",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "benefitAmount": { "type": "string" },
+        "schedule": { "type": "string" },
+        "distributionLocation": { "type": "string" },
+        "status": { "type": "string", "enum": ["DISALURKAN", "TERJADWAL", "SELESAI", "DIBUKA"] },
+        "quota": { "type": "integer" },
+        "disbursedCount": { "type": "integer" },
+        "criteria": { "type": "string" },
+        "requiredDocuments": { "type": "string" },
+        "description": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "benefitAmount", "schedule", "distributionLocation", "status", "quota", "disbursedCount", "criteria", "requiredDocuments", "description", "visibility", "createdAt", "updatedAt"]
+    },
+    "LoginAlias": {
+      "title": "LoginAlias",
+      "description": "Private exact-key lookup mapping phone or name slug to Firebase Auth email (get-only, no list)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authEmail": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authEmail", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator privilege documents"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents (owner and admin only)"
+    },
+    "/user_directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryMember" },
+      "description": "Non-PII directory of verified members for chat and display"
+    },
+    "/citizens/{citizenId}": {
+      "schema": { "$ref": "#/entities/Citizen" },
+      "description": "Official citizen population records containing PII (admin-only)"
+    },
+    "/citizen_directory/{citizenId}": {
+      "schema": { "$ref": "#/entities/CitizenDirectory" },
+      "description": "Non-PII resident directory populated only by admins"
+    },
+    "/letters/{letterId}": {
+      "schema": { "$ref": "#/entities/Letter" },
+      "description": "Village letter requests (owner or admin)"
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Public citizen complaints"
+    },
+    "/complaints/{complaintId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ComplaintReply" },
+      "description": "Replies under a citizen complaint"
+    },
+    "/finances/{financeId}": {
+      "schema": { "$ref": "#/entities/Finance" },
+      "description": "Village financial transactions"
+    },
+    "/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Monthly citizen bills (owner or admin)"
+    },
+    "/umkm_products/{productId}": {
+      "schema": { "$ref": "#/entities/UmkmProduct" },
+      "description": "Village UMKM marketplace listings"
+    },
+    "/orphans/{orphanId}": {
+      "schema": { "$ref": "#/entities/Orphan" },
+      "description": "Orphan support data"
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/News" },
+      "description": "Village announcements and news"
+    },
+    "/development_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/DevelopmentProject" },
+      "description": "Village infrastructure projects"
+    },
+    "/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Direct messages scoped to participants"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Notifications scoped by recipientUid or targetRole"
+    },
+    "/bansos_programs/{programId}": {
+      "schema": { "$ref": "#/entities/BansosProgram" },
+      "description": "Social assistance program directory"
+    },
+    "/login_aliases/{aliasId}": {
+      "schema": { "$ref": "#/entities/LoginAlias" },
+      "description": "Exact-key login alias mapping for phone or name login"
+    }
+  }
+}

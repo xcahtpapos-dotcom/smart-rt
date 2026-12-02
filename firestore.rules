@@ -1,0 +1,739 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email == 'x.cahtpapos@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() <= 60 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.address is string && data.address.size() <= 250 &&
+             (data.role == 'ADMIN' || data.role == 'WARGA') &&
+             data.verified is bool &&
+             data.primaryAdmin is bool &&
+             data.avatarUrl is string && data.avatarUrl.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() <= 60 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             (data.role == 'ADMIN' || data.role == 'WARGA') &&
+             data.verified is bool &&
+             data.primaryAdmin is bool &&
+             data.avatarUrl is string && data.avatarUrl.size() <= 1000 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCitizen(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nik is string && data.nik.size() <= 32 &&
+             data.noKk is string && data.noKk.size() <= 32 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.address is string && data.address.size() <= 250 &&
+             data.rt is string && data.rt.size() <= 10 &&
+             data.rw is string && data.rw.size() <= 10 &&
+             data.familyRatio is string && data.familyRatio.size() <= 20 &&
+             data.gender is string && data.gender.size() <= 30 &&
+             data.birthInfo is string && data.birthInfo.size() <= 120 &&
+             data.occupation is string && data.occupation.size() <= 100 &&
+             data.religion is string && data.religion.size() <= 50 &&
+             data.bansosStatus is string && data.bansosStatus.size() <= 100 &&
+             data.verified is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCitizenDirectory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.address is string && data.address.size() <= 250 &&
+             data.rt is string && data.rt.size() <= 10 &&
+             data.rw is string && data.rw.size() <= 10 &&
+             data.familyRatio is string && data.familyRatio.size() <= 20 &&
+             data.gender is string && data.gender.size() <= 30 &&
+             data.occupation is string && data.occupation.size() <= 100 &&
+             data.religion is string && data.religion.size() <= 50 &&
+             data.bansosStatus is string && data.bansosStatus.size() <= 100 &&
+             data.verified is bool &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLetter(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.letterType is string && data.letterType.size() >= 1 && data.letterType.size() <= 120 &&
+             data.purpose is string && data.purpose.size() >= 1 && data.purpose.size() <= 500 &&
+             data.citizenName is string && data.citizenName.size() >= 1 && data.citizenName.size() <= 120 &&
+             data.citizenNik is string && data.citizenNik.size() <= 32 &&
+             data.citizenAddress is string && data.citizenAddress.size() <= 250 &&
+             data.status in ['MENUNGGU', 'DIPROSES', 'SELESAI', 'DITOLAK'] &&
+             data.requestDate is string && data.requestDate.size() <= 40 &&
+             data.letterNumber is string && data.letterNumber.size() <= 80 &&
+             data.adminNotes is string && data.adminNotes.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComplaint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+             data.date is string && data.date.size() <= 40 &&
+             data.status in ['MENUNGGU', 'DIPROSES', 'SELESAI'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.repliesCount is int && data.repliesCount >= 0 && data.repliesCount <= 100000 &&
+             data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+             data.authorAvatarUrl is string && data.authorAvatarUrl.size() <= 1000 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComplaintReply(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+             data.senderRole in ['ADMIN', 'WARGA'] &&
+             data.message is string && data.message.size() <= 2000 &&
+             data.timestamp is string && data.timestamp.size() <= 50 &&
+             data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+             data.senderAvatarUrl is string && data.senderAvatarUrl.size() <= 1000 &&
+             data.replyToSender is string && data.replyToSender.size() <= 120 &&
+             data.replyToMessage is string && data.replyToMessage.size() <= 500 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFinance(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.type in ['PEMASUKAN', 'PENGELUARAN'] &&
+             data.amount is int && data.amount >= 0 && data.amount <= 100000000000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+             data.date is string && data.date.size() <= 40 &&
+             data.period is string && data.period.size() <= 60 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBill(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.monthYear is string && data.monthYear.size() >= 1 && data.monthYear.size() <= 60 &&
+             data.amount is int && data.amount >= 0 && data.amount <= 100000000 &&
+             data.status in ['PENDING', 'LUNAS'] &&
+             data.paymentDate is string && data.paymentDate.size() <= 40 &&
+             data.paymentMethod is string && data.paymentMethod.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUmkm(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 120 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.price is int && data.price >= 0 && data.price <= 1000000000 &&
+             data.status is string && data.status.size() <= 50 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrphan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.age is string && data.age.size() <= 40 &&
+             data.education is string && data.education.size() <= 80 &&
+             data.schoolStatus in ['SEKOLAH', 'BELUM SEKOLAH'] &&
+             data.guardianName is string && data.guardianName.size() <= 120 &&
+             data.bansosType is string && data.bansosType.size() <= 200 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNews(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.date is string && data.date.size() <= 40 &&
+             data.publisher is string && data.publisher.size() <= 150 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDevelopmentProject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 200 &&
+             data.budget is int && data.budget >= 0 && data.budget <= 1000000000000 &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.status in ['PERENCANAAN', 'BERJALAN', 'SELESAI'] &&
+             data.startDate is string && data.startDate.size() <= 40 &&
+             data.targetDate is string && data.targetDate.size() <= 40 &&
+             data.sourceOfFunds is string && data.sourceOfFunds.size() <= 150 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+             data.participants is list && data.participants.size() == 2 &&
+             data.participants[0] is string && data.participants[1] is string &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120 &&
+             data.message is string && data.message.size() <= 2000 &&
+             data.timestamp is string && data.timestamp.size() <= 50 &&
+             data.read is bool &&
+             data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.recipientUid is string && data.recipientUid.size() <= 128 &&
+             data.targetRole in ['USER', 'ADMIN', 'ALL'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.timeAgo is string && data.timeAgo.size() <= 60 &&
+             data.read is bool &&
+             data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+             data.referenceId is string && data.referenceId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() <= 120 &&
+             data.targetRecipient is string && data.targetRecipient.size() <= 300 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBansosProgram(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+             data.benefitAmount is string && data.benefitAmount.size() <= 120 &&
+             data.schedule is string && data.schedule.size() <= 120 &&
+             data.distributionLocation is string && data.distributionLocation.size() <= 200 &&
+             data.status in ['DISALURKAN', 'TERJADWAL', 'SELESAI', 'DIBUKA'] &&
+             data.quota is int && data.quota >= 0 && data.quota <= 100000 &&
+             data.disbursedCount is int && data.disbursedCount >= 0 && data.disbursedCount <= 100000 &&
+             data.criteria is string && data.criteria.size() <= 2000 &&
+             data.requiredDocuments is string && data.requiredDocuments.size() <= 500 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLoginAlias(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authEmail is string && data.authEmail.size() >= 3 && data.authEmail.size() <= 200 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) &&
+                       incoming().uid == adminUid &&
+                       incoming().grantedBy == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+                       isValidAdminRecord(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       (
+                         (incoming().role == 'WARGA' && incoming().primaryAdmin == false) ||
+                         (isBootstrappedAdmin() && incoming().role == 'ADMIN' && incoming().primaryAdmin == true)
+                       ) &&
+                       incoming().keys().hasAll(['userId', 'username', 'fullName', 'phone', 'address', 'role', 'verified', 'primaryAdmin', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'fullName', 'phone', 'address', 'role', 'verified', 'primaryAdmin', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == userId &&
+                          incoming().role == existing().role &&
+                          incoming().primaryAdmin == existing().primaryAdmin &&
+                          incoming().verified == existing().verified &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'fullName', 'phone', 'address', 'avatarUrl', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          !existing().primaryAdmin &&
+                          incoming().primaryAdmin == existing().primaryAdmin &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'verified', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId) && !existing().primaryAdmin && request.auth.uid != userId;
+    }
+
+    match /user_directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().visibility == 'PUBLIC' || request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       (
+                         (incoming().role == 'WARGA' && incoming().primaryAdmin == false) ||
+                         (isBootstrappedAdmin() && incoming().role == 'ADMIN' && incoming().primaryAdmin == true)
+                       ) &&
+                       incoming().keys().hasAll(['userId', 'username', 'fullName', 'role', 'verified', 'primaryAdmin', 'avatarUrl', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'fullName', 'role', 'verified', 'primaryAdmin', 'avatarUrl', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidDirectoryMember(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidDirectoryMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == userId &&
+                          incoming().role == existing().role &&
+                          incoming().primaryAdmin == existing().primaryAdmin &&
+                          incoming().verified == existing().verified &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'fullName', 'avatarUrl', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          !existing().primaryAdmin &&
+                          incoming().primaryAdmin == existing().primaryAdmin &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'verified', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId) && !existing().primaryAdmin && request.auth.uid != userId;
+    }
+
+    match /citizens/{citizenId} {
+      // Official resident registry containing PII (NIK, No KK, TTL) — Admin-only
+      allow get: if isAdmin() && isValidId(citizenId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(citizenId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'nik', 'noKk', 'name', 'address', 'rt', 'rw', 'familyRatio', 'gender', 'birthInfo', 'occupation', 'religion', 'bansosStatus', 'verified', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'nik', 'noKk', 'name', 'address', 'rt', 'rw', 'familyRatio', 'gender', 'birthInfo', 'occupation', 'religion', 'bansosStatus', 'verified', 'createdAt', 'updatedAt']) &&
+                       isValidCitizen(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(citizenId) &&
+                       isValidCitizen(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['nik', 'noKk', 'name', 'address', 'rt', 'rw', 'familyRatio', 'gender', 'birthInfo', 'occupation', 'religion', 'bansosStatus', 'verified', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(citizenId);
+    }
+
+    match /citizen_directory/{citizenId} {
+      // Non-PII public resident summary populated exclusively by Admin
+      allow get: if isSignedIn() && isValidId(citizenId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(citizenId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'name', 'address', 'rt', 'rw', 'familyRatio', 'gender', 'occupation', 'religion', 'bansosStatus', 'verified', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'address', 'rt', 'rw', 'familyRatio', 'gender', 'occupation', 'religion', 'bansosStatus', 'verified', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidCitizenDirectory(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(citizenId) &&
+                       isValidCitizenDirectory(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'rt', 'rw', 'familyRatio', 'gender', 'occupation', 'religion', 'bansosStatus', 'verified', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(citizenId);
+    }
+
+    match /letters/{letterId} {
+      allow get: if isSignedIn() && isValidId(letterId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(letterId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'MENUNGGU' &&
+                       incoming().keys().hasAll(['userId', 'letterType', 'purpose', 'citizenName', 'citizenNik', 'citizenAddress', 'status', 'requestDate', 'letterNumber', 'adminNotes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'letterType', 'purpose', 'citizenName', 'citizenNik', 'citizenAddress', 'status', 'requestDate', 'letterNumber', 'adminNotes', 'createdAt', 'updatedAt']) &&
+                       isValidLetter(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(letterId) &&
+                       isValidLetter(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'letterNumber', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(letterId) && (isAdmin() || (existing().userId == request.auth.uid && existing().status == 'MENUNGGU'));
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (existing().visibility == 'PUBLIC' || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().visibility == 'PUBLIC' || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'DIPROSES' &&
+                       incoming().repliesCount == 0 &&
+                       incoming().keys().hasAll(['userId', 'title', 'description', 'authorName', 'date', 'status', 'category', 'repliesCount', 'imageUrl', 'authorAvatarUrl', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'description', 'authorName', 'date', 'status', 'category', 'repliesCount', 'imageUrl', 'authorAvatarUrl', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidComplaint(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       isValidComplaint(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'repliesCount', 'updatedAt'])) ||
+                         (existing().status != 'SELESAI' && incoming().diff(existing()).affectedKeys().hasOnly(['repliesCount', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(complaintId) && (isAdmin() || existing().userId == request.auth.uid);
+
+      match /replies/{replyId} {
+        allow get: if isSignedIn() && isValidId(replyId) && (existing().visibility == 'PUBLIC' || isAdmin());
+        allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(complaintId) &&
+                         isValidId(replyId) &&
+                         incoming().userId == request.auth.uid &&
+                         (incoming().senderRole == 'WARGA' || isAdmin()) &&
+                         exists(/databases/$(database)/documents/complaints/$(complaintId)) &&
+                         incoming().keys().hasAll(['userId', 'senderName', 'senderRole', 'message', 'timestamp', 'imageUrl', 'senderAvatarUrl', 'replyToSender', 'replyToMessage', 'visibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'senderName', 'senderRole', 'message', 'timestamp', 'imageUrl', 'senderAvatarUrl', 'replyToSender', 'replyToMessage', 'visibility', 'createdAt']) &&
+                         isValidComplaintReply(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(replyId) && (isAdmin() || existing().userId == request.auth.uid);
+      }
+    }
+
+    match /finances/{financeId} {
+      allow get: if isSignedIn() && isValidId(financeId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(financeId) &&
+                       incoming().userId == request.auth.uid &&
+                       (isAdmin() || (incoming().category == 'Iuran Warga' && incoming().type == 'PEMASUKAN')) &&
+                       incoming().keys().hasAll(['userId', 'title', 'type', 'amount', 'category', 'date', 'period', 'notes', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'type', 'amount', 'category', 'date', 'period', 'notes', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidFinance(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(financeId) &&
+                       isValidFinance(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'amount', 'category', 'date', 'period', 'notes', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(financeId);
+    }
+
+    match /bills/{billId} {
+      allow get: if isSignedIn() && isValidId(billId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(billId) &&
+                       (isAdmin() || incoming().userId == request.auth.uid) &&
+                       incoming().keys().hasAll(['userId', 'monthYear', 'amount', 'status', 'paymentDate', 'paymentMethod', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'monthYear', 'amount', 'status', 'paymentDate', 'paymentMethod', 'createdAt', 'updatedAt']) &&
+                       isValidBill(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(billId) &&
+                       isValidBill(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status != 'LUNAS' &&
+                          incoming().status == 'LUNAS' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentDate', 'paymentMethod', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(billId);
+    }
+
+    match /umkm_products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(productId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'title', 'category', 'sellerName', 'description', 'price', 'status', 'phone', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'category', 'sellerName', 'description', 'price', 'status', 'phone', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidUmkm(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidUmkm(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isAdmin() || existing().userId == request.auth.uid) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'sellerName', 'description', 'price', 'status', 'phone', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(productId) && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    match /orphans/{orphanId} {
+      allow get: if isSignedIn() && isValidId(orphanId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(orphanId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'name', 'age', 'education', 'schoolStatus', 'guardianName', 'bansosType', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'age', 'education', 'schoolStatus', 'guardianName', 'bansosType', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidOrphan(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(orphanId) &&
+                       isValidOrphan(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'age', 'education', 'schoolStatus', 'guardianName', 'bansosType', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(orphanId);
+    }
+
+    match /news/{newsId} {
+      allow get: if isSignedIn() && isValidId(newsId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(newsId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'title', 'content', 'category', 'date', 'publisher', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'content', 'category', 'date', 'publisher', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidNews(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(newsId) &&
+                       isValidNews(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'date', 'publisher', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(newsId);
+    }
+
+    match /development_projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(projectId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'title', 'location', 'budget', 'progressPercent', 'status', 'startDate', 'targetDate', 'sourceOfFunds', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'location', 'budget', 'progressPercent', 'status', 'startDate', 'targetDate', 'sourceOfFunds', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidDevelopmentProject(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(projectId) &&
+                       isValidDevelopmentProject(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'location', 'budget', 'progressPercent', 'status', 'startDate', 'targetDate', 'sourceOfFunds', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    match /chat_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in existing().participants;
+
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       incoming().senderId == request.auth.uid &&
+                       request.auth.uid in incoming().participants &&
+                       incoming().keys().hasAll(['senderId', 'recipientId', 'participants', 'senderName', 'recipientName', 'message', 'timestamp', 'read', 'imageUrl', 'createdAt']) &&
+                       incoming().keys().hasOnly(['senderId', 'recipientId', 'participants', 'senderName', 'recipientName', 'message', 'timestamp', 'read', 'imageUrl', 'createdAt']) &&
+                       isValidChatMessage(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       request.auth.uid in existing().participants &&
+                       isValidChatMessage(incoming()) &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().participants == existing().participants &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().participants;
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (
+        existing().recipientUid == request.auth.uid ||
+        existing().targetRole == 'ALL' ||
+        (isAdmin() && existing().targetRole == 'ADMIN')
+      );
+      allow list: if isSignedIn() && (
+        existing().recipientUid == request.auth.uid ||
+        existing().targetRole == 'ALL' ||
+        (isAdmin() && existing().targetRole == 'ADMIN')
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'recipientUid', 'targetRole', 'title', 'message', 'timeAgo', 'read', 'type', 'referenceId', 'senderName', 'targetRecipient', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'recipientUid', 'targetRole', 'title', 'message', 'timeAgo', 'read', 'type', 'referenceId', 'senderName', 'targetRecipient', 'createdAt']) &&
+                       isValidNotification(incoming()) &&
+                       (
+                         isAdmin() ||
+                         incoming().recipientUid == request.auth.uid ||
+                         incoming().targetRole == 'ADMIN' ||
+                         incoming().type == 'COMPLAINT'
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidNotification(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         existing().recipientUid == request.auth.uid ||
+                         existing().targetRole == 'ALL' ||
+                         (isAdmin() && existing().targetRole == 'ADMIN')
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+
+    match /bansos_programs/{programId} {
+      allow get: if isSignedIn() && isValidId(programId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(programId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'name', 'category', 'benefitAmount', 'schedule', 'distributionLocation', 'status', 'quota', 'disbursedCount', 'criteria', 'requiredDocuments', 'description', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'category', 'benefitAmount', 'schedule', 'distributionLocation', 'status', 'quota', 'disbursedCount', 'criteria', 'requiredDocuments', 'description', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidBansosProgram(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(programId) &&
+                       isValidBansosProgram(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'benefitAmount', 'schedule', 'distributionLocation', 'status', 'quota', 'disbursedCount', 'criteria', 'requiredDocuments', 'description', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(programId);
+    }
+
+    match /login_aliases/{aliasId} {
+      // Exact-key single document lookup only; listing/enumeration strictly prohibited
+      allow get: if isValidId(aliasId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(aliasId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'authEmail', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authEmail', 'updatedAt']) &&
+                       isValidLoginAlias(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(aliasId) &&
+                       incoming().userId == request.auth.uid &&
+                       existing().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'authEmail', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authEmail', 'updatedAt']) &&
+                       isValidLoginAlias(incoming());
+
+      allow delete: if isSignedIn() && isValidId(aliasId) && (isAdmin() || existing().userId == request.auth.uid);
+    }
+  }
+}

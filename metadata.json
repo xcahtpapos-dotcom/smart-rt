@@ -1,0 +1,6 @@
+{
+  "name": "Desa Ukir",
+  "description": "Aplikasi Sistem Informasi Desa Ukir untuk kependudukan, surat menyurat, pengaduan warga, transparansi keuangan, dan bansos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
